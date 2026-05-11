@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="alert alert-danger">
+        <h2>👑 Административная панель</h2>
+        <p>Управление системой</p>
+        <hr>
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <a href="/admin_competitions" class="btn btn-warning w-100 py-3">
+                    🏆 Управление соревнованиями
+                </a>
+            </div>
+            <div class="col-md-4 mb-3">
+                <a href="/coach_schedule" class="btn btn-info w-100 py-3">
+                    📅 Управление расписанием
+                </a>
+            </div>
+            <div class="col-md-4 mb-3">
+                <button onclick="loadUsers()" class="btn btn-primary w-100 py-3">
+                    👥 Список пользователей
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="usersList" class="mt-4" style="display: none;">
+        <div class="card">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0">Пользователи системы</h5>
+            </div>
+            <div class="card-body" id="usersContainer">
+                <div class="text-center"><div class="spinner-border"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const token = localStorage.getItem('access_token');
+
+    async function loadUsers() {
+        const usersDiv = document.getElementById('usersList');
+        const container = document.getElementById('usersContainer');
+
+        usersDiv.style.display = 'block';
+        container.innerHTML = '<div class="text-center"><div class="spinner-border"></div></div>';
+
+        try {
+            const res = await fetch('/admin/users', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (res.ok) {
+                const users = await res.json();
+                if (users.length === 0) {
+                    container.innerHTML = '<p class="text-muted">Нет пользователей</p>';
+                } else {
+                    container.innerHTML = `
+                        <table class="table table-striped">
+                            <thead>
+                                <tr><th>ID</th><th>Логин</th><th>Email</th><th>Роль</th><th>Имя</th></tr>
+                            </thead>
+                            <tbody>
+                                ${users.map(u => `
+                                    <tr>
+                                        <td>${u.id}</td>
+                                        <td>${u.username}</td>
+                                        <td>${u.email}</td>
+                                        <td>${u.role_name || u.role_id}</td>
+                                        <td>${u.first_name || ''} ${u.last_name || ''}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    `;
+                }
+            } else {
+                const error = await res.json();
+                container.innerHTML = `<div class="alert alert-danger">Ошибка: ${error.msg || 'Нет доступа'}</div>`;
+            }
+        } catch (err) {
+            container.innerHTML = '<div class="alert alert-danger">Ошибка загрузки</div>';
+        }
+    }
+</script>
+{% endblock %}

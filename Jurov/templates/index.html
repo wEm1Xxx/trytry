@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Главная - Спортивный клуб единоборств{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8 mx-auto text-center">
+        <h1 class="display-4 mb-4">Добро пожаловать в Спортивный клуб единоборств</h1>
+        <p class="lead">Профессиональные тренировки по боксу, дзюдо, самбо, карате и другим видам единоборств</p>
+        <hr class="my-4">
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 text-center shadow-sm">
+            <div class="card-body">
+                <i class="bi bi-trophy fs-1 text-warning"></i>
+                <h5 class="card-title mt-3">Профессиональные тренеры</h5>
+                <p class="card-text">Опытные тренеры с многолетним стажем</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 text-center shadow-sm">
+            <div class="card-body">
+                <i class="bi bi-calendar-check fs-1 text-success"></i>
+                <h5 class="card-title mt-3">Удобное расписание</h5>
+                <p class="card-text">Занятия в утреннее, дневное и вечернее время</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-4">
+        <div class="card h-100 text-center shadow-sm">
+            <div class="card-body">
+                <i class="bi bi-people fs-1 text-primary"></i>
+                <h5 class="card-title mt-3">Группы по уровням</h5>
+                <p class="card-text">Начинающие, любители и профессионалы</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-info-circle"></i> О клубе</h5>
+            </div>
+            <div class="card-body">
+                <p>Наш клуб был основан в 2010 году. За это время мы подготовили:</p>
+                <ul>
+                    <li>5 мастеров спорта международного класса</li>
+                    <li>12 мастеров спорта</li>
+                    <li>Более 50 кандидатов в мастера спорта</li>
+                    <li>Сотни призеров городских и областных соревнований</li>
+                </ul>
+                <p>Мы гордимся достижениями наших воспитанников!</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0"><i class="bi bi-envelope"></i> Контакты</h5>
+            </div>
+            <div class="card-body">
+                <p><i class="bi bi-geo-alt"></i> <strong>Адрес:</strong> г. Салехард, ул. Спортивная, д. 15</p>
+                <p><i class="bi bi-telephone"></i> <strong>Телефон:</strong> +7 (495) 123-45-67</p>
+                <p><i class="bi bi-envelope"></i> <strong>Email:</strong> info@fightclub.ru</p>
+                <p><i class="bi bi-clock"></i> <strong>Режим работы:</strong> Ежедневно с 09:00 до 21:00</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

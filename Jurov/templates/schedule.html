@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Расписание тренировок</h2>
+<div id="schedule"></div>
+
+<script>
+    fetch('/schedule/')
+        .then(r => r.json())
+        .then(data => {
+            const container = document.getElementById('schedule');
+            if (data.length === 0) {
+                container.innerHTML = '<p class="text-muted">Расписание пусто. Добавьте тренировки.</p>';
+                return;
+            }
+            container.innerHTML = data.map(s => `
+                <div class="card mb-2">
+                    <div class="card-body">
+                        <strong>${s.group_name}</strong><br>
+                        День: ${s.weekday} | Время: ${s.start_time} - ${s.end_time}<br>
+                        Зал: ${s.room || 'не указан'}
+                    </div>
+                </div>
+            `).join('');
+        });
+</script>
+{% endblock %}

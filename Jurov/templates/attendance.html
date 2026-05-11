@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>Отметка посещаемости</h2>
+
+    <div class="card mt-3">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">Выберите группу и дату</h5>
+        </div>
+        <div class="card-body">
+            <div id="infoMsg" class="alert alert-info d-none"></div>
+            <div id="errorMsg" class="alert alert-danger d-none"></div>
+
+            <div class="row">
+                <div class="col-md-5 mb-2">
+                    <label class="form-label">Группа</label>
+                    <select id="groupSelect" class="form-select">
+                        <option value="">-- Выберите группу --</option>
+                    </select>
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Дата тренировки</label>
+                    <input type="date" id="sessionDate" class="form-control">
+                </div>
+                <div class="col-md-3 mb-2 d-flex align-items-end">
+                    <button id="loadBtn" class="btn btn-primary w-100">Загрузить группу</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="attendancePanel" style="display: none;" class="mt-4">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">Отметка посещаемости</h5>
+            </div>
+            <div class="card-body" id="athletesList"></div>
+            <div class="card-footer">
+                <button id="saveAttendanceBtn" class="btn btn-success">Сохранить посещаемость</button>
+                <button id="selectAllPresentBtn" class="btn btn-primary ms-2">Все присутствуют</button>
+                <button id="selectAllSickBtn" class="btn btn-warning ms-2">Все по болезни</button>
+                <button id="clearAllBtn" class="btn btn-secondary ms-2">Сбросить всех</button>
+                <button id="cancelBtn" class="btn btn-secondary ms-2">Выйти</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .attendance-option {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 10px;
+        border-radius: 20px;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    .attendance-option:hover {
+        background-color: #f0f0f0;
+    }
+    .attendance-option input {
+        margin: 0;
+        cursor: pointer;
+    }
+    .attendance-option span {
+        margin: 0;
+        cursor: pointer;
+        font-size: 14px;
+    }
+    .status-present {
+        background-color: #d4edda;
+        color: #155724;
+        border-radius: 20px;
+    }
+    .status-absent {
+        background-color: #f8d7da;
+        color: #721c24;
+        border-radius: 20px;
+    }
+    .status-sick {
+        background-color: #fff3cd;
+        color: #856404;
+        border-radius: 20px;
+    }
+</style>
+
+<script>
+    const token = localStorage.getItem('access_token');
+    let currentSessionId = null;
+
+    function updateStatusStyle(radio) {
+        const container = radio.closest('.attendance-option');
+        const parent = container.parentElement;
+        const allOptions = parent.querySelectorAll('.attendance-option');
+
+        allOptions.forEach(opt => {
+            opt.classList.remove('status-present', 'status-absent', 'status-sick');
+        });
+
+        const value = radio.value;
+        if (value === 'present') {
+            container.classList.add('status-present');
+        } else if (value === 'absent') {
+            container.classList.add('status-absent');
+        } else if (value === 'sick') {
+            container.classList.add('status-sick');
+        }
+    }
+
+    function attachRadioEvents() {
+        document.querySelectorAll('input[type="radio"]').forEach(radio => {
+            radio.removeEventListener('change', function() {});
+            radio.addEventListener('change', function() {
+                updateStatusStyle(this);
+            });
+        });
+    }
+
+    function showMessage(msg, type) {
+        const infoDiv = document.getElementById('infoMsg');
+        const errorDiv = document.getElementById('errorMsg');
+        infoDiv.classList.add('d-none');
+        errorDiv.classList.add('d-none');
+
+        if (type === 'error') {
+            errorDiv.innerText = msg;
+            errorDiv.classList.remove('d-none');
+        } else {
+            infoDiv.innerText = msg;
+            infoDiv.classList.remove('d-none');
+        }
+
+        setTimeout(() => {
+            infoDiv.classList.add('d-none');
+            errorDiv.classList.add('d-none');
+        }, 3000);
+    }
+
+    async function loadGroups() {
+        try {
+            const res = await fetch('/coach/my_groups', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) {
+                const groups = await res.json();
+                const select = document.getElementById('groupSelect');
+                if (groups.length === 0) {
+                    select.innerHTML = '<option value="">У вас нет групп</option>';
+                } else {
+                    select.innerHTML = '<option value="">-- Выберите группу --</option>' +
+                        groups.map(g => `<option value="${g.id}">${g.name} (${g.sport_type})</option>`).join('');
+                }
+            }
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    async function loadAthletes() {
+        const groupId = document.getElementById('groupSelect').value;
+        const sessionDate = document.getElementById('sessionDate').value;
+
+        if (!groupId) {
+            showMessage('Выберите группу', 'error');
+            return;
+        }
+
+        if (!sessionDate) {
+            showMessage('Выберите дату', 'error');
+            return;
+        }
+
+        document.getElementById('attendancePanel').style.display = 'block';
+        document.getElementById('athletesList').innerHTML = '<div class="text-center"><div class="spinner-border"></div> Загрузка...</div>';
+
+        try {
+            const res = await fetch(`/attendance/session?group_id=${groupId}&session_date=${sessionDate}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (!res.ok) {
+                const error = await res.json();
+                throw new Error(error.msg || 'Ошибка загрузки');
+            }
+
+            const data = await res.json();
+            currentSessionId = data.session_id;
+            const athletes = data.athletes;
+
+            if (athletes.length === 0) {
+                document.getElementById('athletesList').innerHTML = '<div class="alert alert-warning">В этой группе нет спортсменов.</div>';
+                return;
+            }
+
+            let html = `<table class="table table-bordered table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th width="50">#</th>
+                        <th>Спортсмен</th>
+                        <th width="350" class="text-center">Статус посещения</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+            athletes.forEach((a, i) => {
+                const status = a.status || (a.is_present ? 'present' : 'absent');
+                html += `
+                    <tr>
+                        <td>${i+1}</td>
+                        <td>
+                            <strong>${a.athlete_name || 'Без имени'}</strong>
+                            ${a.rank ? `<br><small class="text-muted">Разряд: ${a.rank}</small>` : ''}
+                        </td>
+                        <td class="text-center">
+                            <div class="d-flex justify-content-center gap-2">
+                                <label class="attendance-option ${status === 'present' ? 'status-present' : ''}">
+                                    <input type="radio" name="status_${a.athlete_id}" value="present"
+                                           data-athlete-id="${a.athlete_id}"
+                                           ${status === 'present' ? 'checked' : ''}>
+                                    <span>Присутствовал</span>
+                                </label>
+                                <label class="attendance-option ${status === 'absent' ? 'status-absent' : ''}">
+                                    <input type="radio" name="status_${a.athlete_id}" value="absent"
+                                           data-athlete-id="${a.athlete_id}"
+                                           ${status === 'absent' ? 'checked' : ''}>
+                                    <span>Пропуск</span>
+                                </label>
+                                <label class="attendance-option ${status === 'sick' ? 'status-sick' : ''}">
+                                    <input type="radio" name="status_${a.athlete_id}" value="sick"
+                                           data-athlete-id="${a.athlete_id}"
+                                           ${status === 'sick' ? 'checked' : ''}>
+                                    <span>Пропуск по болезни</span>
+                                </label>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            html += `</tbody>点心`;
+            document.getElementById('athletesList').innerHTML = html;
+            attachRadioEvents();
+            showMessage(`Загружено ${athletes.length} спортсменов.`, 'success');
+
+        } catch (err) {
+            document.getElementById('attendancePanel').style.display = 'none';
+            showMessage('Ошибка: ' + err.message, 'error');
+        }
+    }
+
+    async function saveAttendance() {
+        const athletes = [];
+        const radioGroups = new Map();
+
+        document.querySelectorAll('input[type="radio"]').forEach(radio => {
+            const athleteId = parseInt(radio.dataset.athleteId);
+            if (radio.checked) {
+                radioGroups.set(athleteId, radio.value);
+            }
+        });
+
+        for (let [athleteId, status] of radioGroups) {
+            athletes.push({
+                athlete_id: athleteId,
+                status: status
+            });
+        }
+
+        const saveBtn = document.getElementById('saveAttendanceBtn');
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Сохранение...';
+
+        try {
+            const res = await fetch('/attendance/save', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    session_id: currentSessionId,
+                    athletes: athletes
+                })
+            });
+
+            const data = await res.json();
+
+            if (res.ok) {
+                showMessage(data.msg || 'Посещаемость сохранена!', 'success');
+                setTimeout(() => {
+                    window.location.href = '/dashboard';
+                }, 1500);
+            } else {
+                showMessage('Ошибка: ' + (data.msg || 'Не удалось сохранить'), 'error');
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = 'Сохранить посещаемость';
+            }
+        } catch (err) {
+            console.error('Ошибка:', err);
+            showMessage('Ошибка соединения: ' + err.message, 'error');
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = 'Сохранить посещаемость';
+        }
+    }
+
+    function selectAllPresent() {
+        document.querySelectorAll('input[type="radio"][value="present"]').forEach(radio => {
+            radio.checked = true;
+            updateStatusStyle(radio);
+        });
+    }
+
+    function selectAllSick() {
+        document.querySelectorAll('input[type="radio"][value="sick"]').forEach(radio => {
+            radio.checked = true;
+            updateStatusStyle(radio);
+        });
+    }
+
+    function clearAll() {
+        document.querySelectorAll('input[type="radio"]').forEach(radio => {
+            radio.checked = false;
+            const container = radio.closest('.attendance-option');
+            container.classList.remove('status-present', 'status-absent', 'status-sick');
+        });
+    }
+
+    function cancel() {
+        window.location.href = '/dashboard';
+    }
+
+    function setDefaultDate() {
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = String(today.getMonth() + 1).padStart(2, '0');
+        const day = String(today.getDate()).padStart(2, '0');
+        document.getElementById('sessionDate').value = `${year}-${month}-${day}`;
+    }
+
+    document.getElementById('loadBtn').addEventListener('click', loadAthletes);
+    document.getElementById('saveAttendanceBtn').addEventListener('click', saveAttendance);
+    document.getElementById('selectAllPresentBtn').addEventListener('click', selectAllPresent);
+    document.getElementById('selectAllSickBtn').addEventListener('click', selectAllSick);
+    document.getElementById('clearAllBtn').addEventListener('click', clearAll);
+    document.getElementById('cancelBtn').addEventListener('click', cancel);
+
+    loadGroups();
+    setDefaultDate();
+</script>
+{% endblock %}

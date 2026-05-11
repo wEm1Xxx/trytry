@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>Мои посещения</h2>
+
+    <div class="card mt-3">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">Фильтр по дате</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Дата начала</label>
+                    <input type="date" id="startDate" class="form-control">
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Дата окончания</label>
+                    <input type="date" id="endDate" class="form-control">
+                </div>
+                <div class="col-md-4 mb-2 d-flex align-items-end">
+                    <button id="filterBtn" class="btn btn-primary w-100">Применить фильтр</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header bg-success text-white">
+            <h5 class="mb-0">История посещений</h5>
+        </div>
+        <div class="card-body" id="attendanceList">
+            <div class="text-center">
+                <div class="spinner-border"></div>
+                <p>Загрузка...</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header bg-info text-white">
+            <h5 class="mb-0">Статистика</h5>
+        </div>
+        <div class="card-body" id="statistics">
+            <div class="text-center">Загрузите данные</div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .status-badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 500;
+    }
+    .status-present { background-color: #d4edda; color: #155724; }
+    .status-absent { background-color: #f8d7da; color: #721c24; }
+    .status-sick { background-color: #fff3cd; color: #856404; }
+</style>
+
+<script>
+    const token = localStorage.getItem('access_token');
+    let currentAthleteId = null;
+
+    async function getAthleteId() {
+        try {
+            const res = await fetch('/athletes/profile', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) {
+                const athlete = await res.json();
+                currentAthleteId = athlete.id;
+                return athlete.id;
+            }
+            return null;
+        } catch (err) {
+            console.error('Ошибка получения ID спортсмена:', err);
+            return null;
+        }
+    }
+
+    function getStatusText(status) {
+        if (status === 'present') return 'Присутствовал';
+        if (status === 'sick') return 'Пропуск по болезни';
+        return 'Пропуск';
+    }
+
+    function getStatusClass(status) {
+        if (status === 'present') return 'status-present';
+        if (status === 'sick') return 'status-sick';
+        return 'status-absent';
+    }
+
+    async function loadAttendance() {
+        if (!currentAthleteId) return;
+
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+
+        let url = `/attendance/athlete/${currentAthleteId}`;
+        const params = [];
+        if (startDate) params.push(`start_date=${startDate}`);
+        if (endDate) params.push(`end_date=${endDate}`);
+        if (params.length > 0) url += '?' + params.join('&');
+
+        try {
+            const res = await fetch(url, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                renderAttendance(data);
+                calculateStats(data);
+            } else {
+                document.getElementById('attendanceList').innerHTML = '<div class="alert alert-danger">Ошибка загрузки данных</div>';
+            }
+        } catch (err) {
+            console.error('Ошибка:', err);
+            document.getElementById('attendanceList').innerHTML = '<div class="alert alert-danger">Ошибка соединения</div>';
+        }
+    }
+
+    function renderAttendance(attendance) {
+        const container = document.getElementById('attendanceList');
+
+        if (attendance.length === 0) {
+            container.innerHTML = '<div class="alert alert-info">Нет посещений за выбранный период</div>';
+            return;
+        }
+
+        let html = `
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Дата</th>
+                            <th>Тренировка</th>
+                            <th>Статус</th>
+                            <th>Время отметки</th>
+                        </thead>
+                    </thead>
+                    <tbody>
+        `;
+
+        attendance.forEach(item => {
+            const statusText = getStatusText(item.status);
+            const statusClass = getStatusClass(item.status);
+            const sessionDate = item.session_date || (item.marked_at ? item.marked_at.split('T')[0] : '—');
+            const markedTime = item.marked_at ? new Date(item.marked_at).toLocaleString() : '—';
+
+            html += `
+                <tr>
+                    <td>${sessionDate}</td>
+                    <td>${item.group_name || '—'}</td>
+                    <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                    <td>${markedTime}</td>
+                </tr>
+            `;
+        });
+
+        html += `
+                    </tbody>
+                  </div>
+                </div>
+            </div>
+        `;
+
+        container.innerHTML = html;
+    }
+
+    function calculateStats(attendance) {
+        const container = document.getElementById('statistics');
+
+        const total = attendance.length;
+        const present = attendance.filter(a => a.status === 'present').length;
+        const absent = attendance.filter(a => a.status === 'absent').length;
+        const sick = attendance.filter(a => a.status === 'sick').length;
+        const percent = total > 0 ? Math.round((present / total) * 100) : 0;
+
+        container.innerHTML = `
+            <div class="row text-center">
+                <div class="col-md-3 mb-3">
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h3 class="text-primary">${total}</h3>
+                            <p class="mb-0">Всего тренировок</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h3 class="text-success">${present}</h3>
+                            <p class="mb-0">Посещено</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h3 class="text-danger">${absent}</h3>
+                            <p class="mb-0">Пропуски</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h3 class="text-warning">${sick}</h3>
+                            <p class="mb-0">По болезни</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="progress mt-3" style="height: 25px;">
+                <div class="progress-bar bg-success" style="width: ${percent}%;">
+                    Посещаемость: ${percent}%
+                </div>
+                <div class="progress-bar bg-danger" style="width: ${100 - percent}%;">
+                </div>
+            </div>
+        `;
+    }
+
+    function setDefaultDates() {
+        const today = new Date();
+        const monthAgo = new Date();
+        monthAgo.setDate(monthAgo.getDate() - 30);
+
+        document.getElementById('startDate').value = monthAgo.toISOString().split('T')[0];
+        document.getElementById('endDate').value = today.toISOString().split('T')[0];
+    }
+
+    document.getElementById('filterBtn').addEventListener('click', loadAttendance);
+
+    async function init() {
+        await getAthleteId();
+        if (currentAthleteId) {
+            setDefaultDates();
+            loadAttendance();
+        } else {
+            document.getElementById('attendanceList').innerHTML = '<div class="alert alert-warning">Вы не зарегистрированы как спортсмен</div>';
+            document.getElementById('statistics').innerHTML = '<div class="alert alert-warning">Нет данных</div>';
+        }
+    }
+
+    init();
+</script>
+{% endblock %}

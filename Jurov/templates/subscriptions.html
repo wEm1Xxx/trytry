@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Абонементы</h2>
+<div id="subscriptions"></div>
+
+<script>
+    fetch('/subscriptions/types')
+        .then(r => r.json())
+        .then(data => {
+            const container = document.getElementById('subscriptions');
+            if (data.length === 0) {
+                container.innerHTML = '<p class="text-muted">Нет доступных абонементов</p>';
+                return;
+            }
+            container.innerHTML = data.map(s => `
+                <div class="card mb-2">
+                    <div class="card-body">
+                        <h5>${s.name}</h5>
+                        <p>Цена: ${s.price} ₽</p>
+                    </div>
+                </div>
+            `).join('');
+        });
+</script>
+{% endblock %}

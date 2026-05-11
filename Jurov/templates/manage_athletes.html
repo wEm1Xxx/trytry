@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>👥 Управление спортсменами и группами</h2>
+
+    <div class="row">
+        <!-- Левая колонка: создание группы -->
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">➕ Создать группу</h5>
+                </div>
+                <div class="card-body">
+                    <div id="groupError" class="alert alert-danger d-none"></div>
+                    <div id="groupSuccess" class="alert alert-success d-none"></div>
+
+                    <form id="createGroupForm">
+                        <div class="mb-2">
+                            <input type="text" id="groupName" class="form-control" placeholder="Название группы" required>
+                        </div>
+                        <div class="mb-2">
+                            <select id="sportType" class="form-select" required>
+                                <option value="">-- Выберите вид спорта --</option>
+                                <option value="Бокс">Бокс</option>
+                                <option value="Дзюдо">Дзюдо</option>
+                                <option value="Самбо">Самбо</option>
+                                <option value="Карате">Карате</option>
+                                <option value="Тхэквондо">Тхэквондо</option>
+                                <option value="Вольная борьба">Вольная борьба</option>
+                                <option value="Греко-римская борьба">Греко-римская борьба</option>
+                                <option value="ММА">ММА</option>
+                                <option value="Кикбоксинг">Кикбоксинг</option>
+                                <option value="Тайский бокс">Тайский бокс</option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <input type="number" id="maxAthletes" class="form-control" placeholder="Максимум спортсменов" value="20">
+                        </div>
+                        <button type="submit" class="btn btn-success w-100">➕ Создать группу</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Средняя колонка: список групп -->
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">📋 Мои группы</h5>
+                </div>
+                <div class="card-body" id="groupsList">
+                    <div class="text-center"><div class="spinner-border"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Правая колонка: управление спортсменами -->
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header bg-dark text-white">
+                    <h5 class="mb-0">👥 Спортсмены группы</h5>
+                </div>
+                <div class="card-body">
+                    <select id="groupSelectForAthletes" class="form-select mb-3">
+                        <option value="">-- Выберите группу --</option>
+                    </select>
+                    <div id="athletesInGroup"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">➕ Добавить спортсмена в группу</h5>
+                </div>
+                <div class="card-body">
+                    <select id="availableAthletes" class="form-select mb-2">
+                        <option value="">-- Выберите спортсмена --</option>
+                    </select>
+                    <button id="addToGroupBtn" class="btn btn-info w-100">➕ Добавить в группу</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const token = localStorage.getItem('access_token');
+    let currentGroupId = null;
+
+    function showMessage(msg, type, prefix) {
+        const errorDiv = document.getElementById(prefix + 'Error');
+        const successDiv = document.getElementById(prefix + 'Success');
+        if (errorDiv) errorDiv.classList.add('d-none');
+        if (successDiv) successDiv.classList.add('d-none');
+
+        if (type === 'error') {
+            errorDiv.innerText = msg;
+            errorDiv.classList.remove('d-none');
+        } else {
+            successDiv.innerText = msg;
+            successDiv.classList.remove('d-none');
+        }
+
+        setTimeout(() => {
+            if (errorDiv) errorDiv.classList.add('d-none');
+            if (successDiv) successDiv.classList.add('d-none');
+        }, 3000);
+    }
+
+    // Создание группы
+    document.getElementById('createGroupForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const data = {
+            name: document.getElementById('groupName').value,
+            sport_type: document.getElementById('sportType').value,
+            max_athletes: document.getElementById('maxAthletes').value
+        };
+
+        if (!data.sport_type) {
+            showMessage('Выберите вид спорта', 'error', 'group');
+            return;
+        }
+
+        try {
+            const res = await fetch('/coach/create_group', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(data)
+            });
+
+            const result = await res.json();
+
+            if (res.ok) {
+                showMessage('Группа создана!', 'success', 'group');
+                document.getElementById('createGroupForm').reset();
+                loadGroups();
+                loadGroupsForSelect();
+            } else {
+                showMessage(result.msg || 'Ошибка создания', 'error', 'group');
+            }
+        } catch (err) {
+            showMessage('Ошибка соединения', 'error', 'group');
+        }
+    });
+
+    // Загрузка групп тренера
+    async function loadGroups() {
+        try {
+            const res = await fetch('/coach/my_groups', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const groups = await res.json();
+            const container = document.getElementById('groupsList');
+
+            if (groups.length === 0) {
+                container.innerHTML = '<p class="text-muted">У вас нет групп. Создайте первую!</p>';
+                return;
+            }
+
+            container.innerHTML = groups.map(g => `
+                <div class="card mb-2">
+                    <div class="card-body">
+                        <strong>${g.name}</strong><br>
+                        <small>Вид: ${g.sport_type} | Макс: ${g.max_athletes}</small>
+                    </div>
+                </div>
+            `).join('');
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    // Загрузка групп для выпадающего списка
+    async function loadGroupsForSelect() {
+        try {
+            const res = await fetch('/coach/my_groups', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const groups = await res.json();
+            const select = document.getElementById('groupSelectForAthletes');
+
+            if (groups.length === 0) {
+                select.innerHTML = '<option value="">Нет групп. Сначала создайте группу</option>';
+                return;
+            }
+
+            select.innerHTML = '<option value="">-- Выберите группу --</option>' +
+                groups.map(g => `<option value="${g.id}">${g.name} (${g.sport_type})</option>`).join('');
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    // Загрузка спортсменов в группе
+    async function loadAthletesInGroup() {
+        const groupId = document.getElementById('groupSelectForAthletes').value;
+        if (!groupId) {
+            document.getElementById('athletesInGroup').innerHTML = '<p class="text-muted">Выберите группу</p>';
+            return;
+        }
+
+        currentGroupId = groupId;
+        document.getElementById('athletesInGroup').innerHTML = '<div class="text-center"><div class="spinner-border"></div></div>';
+
+        try {
+            const res = await fetch(`/athletes/by_group/${groupId}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const athletes = await res.json();
+
+            if (athletes.length === 0) {
+                document.getElementById('athletesInGroup').innerHTML = '<p class="text-muted">Нет спортсменов в группе</p>';
+                return;
+            }
+
+            document.getElementById('athletesInGroup').innerHTML = `
+                <div class="list-group">
+                    ${athletes.map(a => `
+                        <div class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>${a.user_name}</span>
+                            <button class="btn btn-danger btn-sm" onclick="removeAthlete(${a.id})">🗑</button>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    // Загрузка доступных спортсменов
+    async function loadAvailableAthletes() {
+        try {
+            const res = await fetch('/athletes/available', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const athletes = await res.json();
+            const select = document.getElementById('availableAthletes');
+
+            if (athletes.length === 0) {
+                select.innerHTML = '<option value="">Нет доступных спортсменов</option>';
+                return;
+            }
+
+            select.innerHTML = '<option value="">-- Выберите спортсмена --</option>' +
+                athletes.map(a => `<option value="${a.id}">${a.user_name}</option>`).join('');
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    // Добавление спортсмена в группу
+    async function addAthleteToGroup() {
+        const athleteId = document.getElementById('availableAthletes').value;
+
+        if (!currentGroupId) {
+            alert('Сначала выберите группу');
+            return;
+        }
+
+        if (!athleteId) {
+            alert('Выберите спортсмена');
+            return;
+        }
+
+        try {
+            const res = await fetch('/athletes/add_to_group', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    athlete_id: athleteId,
+                    group_id: currentGroupId
+                })
+            });
+
+            if (res.ok) {
+                alert('Спортсмен добавлен в группу');
+                loadAthletesInGroup();
+                loadAvailableAthletes();
+            } else {
+                const error = await res.json();
+                alert(error.msg || 'Ошибка добавления');
+            }
+        } catch (err) {
+            alert('Ошибка соединения');
+        }
+    }
+
+    // Удаление спортсмена из группы
+    window.removeAthlete = async function(athleteId) {
+        if (!confirm('Удалить спортсмена из группы?')) return;
+
+        try {
+            const res = await fetch(`/athletes/remove_from_group/${athleteId}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (res.ok) {
+                alert('Спортсмен удалён из группы');
+                loadAthletesInGroup();
+                loadAvailableAthletes();
+            } else {
+                alert('Ошибка удаления');
+            }
+        } catch (err) {
+            alert('Ошибка соединения');
+        }
+    };
+
+    document.getElementById('groupSelectForAthletes').addEventListener('change', loadAthletesInGroup);
+    document.getElementById('addToGroupBtn').addEventListener('click', addAthleteToGroup);
+
+    loadGroups();
+    loadGroupsForSelect();
+    loadAvailableAthletes();
+</script>
+{% endblock %}

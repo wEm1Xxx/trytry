@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Соревнования</h2>
+<div id="competitions"></div>
+
+<script>
+    fetch('/competitions/')
+        .then(r => r.json())
+        .then(data => {
+            const container = document.getElementById('competitions');
+            if (data.length === 0) {
+                container.innerHTML = '<p class="text-muted">Нет соревнований</p>';
+                return;
+            }
+            container.innerHTML = data.map(c => `
+                <div class="card mb-2">
+                    <div class="card-body">
+                        <h5>${c.name}</h5>
+                    </div>
+                </div>
+            `).join('');
+        });
+</script>
+{% endblock %}

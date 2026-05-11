@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2>🏆 Управление соревнованиями</h2>
+
+    <div class="card mt-3">
+        <div class="card-header bg-danger text-white">
+            <h5 class="mb-0">Добавить соревнование</h5>
+        </div>
+        <div class="card-body">
+            <div id="errorMsg" class="alert alert-danger d-none"></div>
+            <div id="successMsg" class="alert alert-success d-none"></div>
+
+            <form id="addCompetitionForm">
+                <div class="row">
+                    <div class="col-md-4 mb-2">
+                        <input type="text" id="compName" class="form-control" placeholder="Название соревнования" required>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <input type="text" id="location" class="form-control" placeholder="Место проведения">
+                    </div>
+                    <div class="col-md-2 mb-2">
+                        <input type="date" id="startDate" class="form-control" required>
+                    </div>
+                    <div class="col-md-2 mb-2">
+                        <input type="date" id="endDate" class="form-control" required>
+                    </div>
+                    <div class="col-md-1 mb-2">
+                        <button type="submit" class="btn btn-danger w-100">➕</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header bg-dark text-white">
+            <h5 class="mb-0">Список соревнований</h5>
+        </div>
+        <div class="card-body" id="competitionsList">
+            <div class="text-center"><div class="spinner-border"></div></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const token = localStorage.getItem('access_token');
+
+    function showMessage(msg, type) {
+        const errorDiv = document.getElementById('errorMsg');
+        const successDiv = document.getElementById('successMsg');
+        errorDiv.classList.add('d-none');
+        successDiv.classList.add('d-none');
+
+        if (type === 'error') {
+            errorDiv.innerText = msg;
+            errorDiv.classList.remove('d-none');
+        } else {
+            successDiv.innerText = msg;
+            successDiv.classList.remove('d-none');
+        }
+
+        setTimeout(() => {
+            errorDiv.classList.add('d-none');
+            successDiv.classList.add('d-none');
+        }, 3000);
+    }
+
+    async function loadCompetitions() {
+        try {
+            const res = await fetch('/competitions/');
+            const data = await res.json();
+            const container = document.getElementById('competitionsList');
+
+            if (data.length === 0) {
+                container.innerHTML = '<p class="text-muted">Нет соревнований</p>';
+                return;
+            }
+
+            container.innerHTML = data.map(c => `
+                <div class="card mb-2">
+                    <div class="card-body d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>${c.name}</strong><br>
+                            📍 ${c.location || 'Не указано'} | 📅 ${c.start_date} - ${c.end_date}
+                        </div>
+                        <button class="btn btn-danger btn-sm" onclick="deleteCompetition(${c.id})">🗑 Удалить</button>
+                    </div>
+                </div>
+            `).join('');
+        } catch (err) {
+            document.getElementById('competitionsList').innerHTML = '<p class="text-danger">Ошибка загрузки</p>';
+        }
+    }
+
+    async function deleteCompetition(id) {
+        if (confirm('Удалить соревнование?')) {
+            try {
+                const res = await fetch(`/competitions/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (res.ok) {
+                    showMessage('Соревнование удалено', 'success');
+                    loadCompetitions();
+                } else {
+                    const data = await res.json();
+                    showMessage(data.msg || 'Ошибка удаления', 'error');
+                }
+            } catch (err) {
+                showMessage('Ошибка соединения', 'error');
+            }
+        }
+    }
+
+    document.getElementById('addCompetitionForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const data = {
+            name: document.getElementById('compName').value,
+            location: document.getElementById('location').value,
+            start_date: document.getElementById('startDate').value,
+            end_date: document.getElementById('endDate').value
+        };
+
+        if (!data.start_date || !data.end_date) {
+            showMessage('Заполните даты', 'error');
+            return;
+        }
+
+        try {
+            const res = await fetch('/competitions/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(data)
+            });
+
+            const result = await res.json();
+
+            if (res.ok) {
+                showMessage('Соревнование добавлено!', 'success');
+                document.getElementById('addCompetitionForm').reset();
+                loadCompetitions();
+            } else {
+                showMessage(result.msg || 'Ошибка добавления', 'error');
+            }
+        } catch (err) {
+            showMessage('Ошибка соединения с сервером', 'error');
+        }
+    });
+
+    // Загружаем соревнования при открытии страницы
+    loadCompetitions();
+</script>
+{% endblock %}

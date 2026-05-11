@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h4 class="mb-0">Регистрация</h4>
+            </div>
+            <div class="card-body">
+                <form id="registerForm">
+                    <input type="text" id="username" class="form-control mb-2" placeholder="Логин *" required>
+                    <input type="email" id="email" class="form-control mb-2" placeholder="Email *" required>
+                    <input type="password" id="password" class="form-control mb-2" placeholder="Пароль *" required>
+                    <input type="text" id="first_name" class="form-control mb-2" placeholder="Имя">
+                    <input type="text" id="last_name" class="form-control mb-2" placeholder="Фамилия">
+                    <select id="role" class="form-select mb-3">
+                        <option value="athlete">Спортсмен</option>
+                        <option value="coach">Тренер</option>
+                    </select>
+                    <button type="submit" class="btn btn-success w-100">Зарегистрироваться</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await fetch('/auth/register', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                username: document.getElementById('username').value,
+                email: document.getElementById('email').value,
+                password: document.getElementById('password').value,
+                first_name: document.getElementById('first_name').value,
+                last_name: document.getElementById('last_name').value,
+                role: document.getElementById('role').value
+            })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            alert('Регистрация успешна! Теперь войдите.');
+            window.location.href = '/login';
+        } else {
+            alert(data.msg);
+        }
+    });
+</script>
+{% endblock %}

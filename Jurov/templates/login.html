@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-4">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">Вход в систему</h4>
+            </div>
+            <div class="card-body">
+                <div id="errorMsg" class="alert alert-danger d-none"></div>
+
+                <form id="loginForm">
+                    <input type="text" id="username" class="form-control mb-2" placeholder="Логин или Email" required>
+                    <input type="password" id="password" class="form-control mb-2" placeholder="Пароль" required>
+                    <button type="submit" class="btn btn-primary w-100">Войти</button>
+                </form>
+
+                <p class="mt-3 text-center">Нет аккаунта? <a href="/register">Регистрация</a></p>
+                <hr>
+                <p class="text-center mb-0 text-muted small">Тестовый админ: <strong>admin / admin123</strong></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        const errorDiv = document.getElementById('errorMsg');
+
+        errorDiv.classList.add('d-none');
+
+        try {
+            const res = await fetch('/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+
+            const data = await res.json();
+
+            if (res.ok) {
+                localStorage.setItem('access_token', data.access_token);
+                window.location.href = '/dashboard';
+            } else {
+                errorDiv.classList.remove('d-none');
+                errorDiv.innerText = data.msg || 'Ошибка входа';
+            }
+        } catch (error) {
+            errorDiv.classList.remove('d-none');
+            errorDiv.innerText = 'Ошибка соединения с сервером';
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div id="dashboardContent" class="text-center py-5">
+    <div class="spinner-border" role="status">
+        <span class="visually-hidden">Загрузка...</span>
+    </div>
+    <p class="mt-2">Загрузка данных...</p>
+</div>
+
+<script>
+    const token = localStorage.getItem('access_token');
+
+    if (!token) {
+        window.location.href = '/login';
+    }
+
+    async function loadDashboard() {
+        try {
+            const response = await fetch('/auth/me', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (!response.ok) {
+                localStorage.removeItem('access_token');
+                window.location.href = '/login';
+                return;
+            }
+
+            const user = await response.json();
+            const roleName = user.role_name || user.role;
+            const fullName = `${user.last_name || ''} ${user.first_name || ''}`.trim() || user.username;
+
+            let html = '';
+            let buttons = '';
+
+            if (roleName === 'admin') {
+                buttons = `
+                    <div class="row mt-4">
+                        <div class="col-md-4 mb-3">
+                            <a href="/admin_panel" class="btn btn-danger w-100 py-3">👑 Админ-панель</a>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <a href="/admin_competitions" class="btn btn-warning w-100 py-3">🏆 Управление соревнованиями</a>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <a href="/schedule" class="btn btn-primary w-100 py-3">📅 Расписание</a>
+                        </div>
+                    </div>
+                `;
+                html = `<div class="alert alert-danger"><h2>👑 Административная панель</h2><p>Добро пожаловать, ${fullName}!</p>${buttons}</div>`;
+
+            } else if (roleName === 'coach') {
+                buttons = `
+                    <div class="row mt-4">
+                        <div class="col-md-4 mb-3">
+                            <a href="/coach_schedule" class="btn btn-primary w-100 py-3">📅 Редактировать расписание</a>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <a href="/attendance" class="btn btn-success w-100 py-3">✅ Отметка посещаемости</a>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <a href="/manage_athletes" class="btn btn-info w-100 py-3">👥 Управление спортсменами</a>
+                        </div>
+                    </div>
+                `;
+                html = `<div class="alert alert-success"><h2>🏋️ Тренерский кабинет</h2><p>Добро пожаловать, тренер ${fullName}!</p>${buttons}</div>`;
+
+            } else if (roleName === 'athlete') {
+                buttons = `
+                    <div class="row mt-4">
+                        <div class="col-md-4 mb-3"><a href="/my_attendance" class="btn btn-info w-100 py-3">📅 Мои посещения</a></div>
+                        <div class="col-md-4 mb-3"><a href="/subscriptions" class="btn btn-success w-100 py-3">🎫 Абонементы</a></div>
+                        <div class="col-md-4 mb-3"><a href="/competitions" class="btn btn-primary w-100 py-3">🏆 Соревнования</a></div>
+                    </div>
+                `;
+                html = `<div class="alert alert-info"><h2>🏆 Личный кабинет спортсмена</h2><p>Добро пожаловать, ${fullName}!</p>${buttons}</div>`;
+
+            } else {
+                buttons = `<div class="row mt-4"><div class="col-md-12 mb-3"><a href="/schedule" class="btn btn-primary w-100 py-3">📅 Расписание</a></div></div>`;
+                html = `<div class="alert alert-secondary"><h2>👤 Личный кабинет</h2><p>Добро пожаловать, ${fullName}!</p>${buttons}</div>`;
+            }
+
+            document.getElementById('dashboardContent').innerHTML = html;
+
+        } catch (error) {
+            document.getElementById('dashboardContent').innerHTML = `<div class="alert alert-danger">Ошибка загрузки. <a href="/login" class="alert-link">Войдите снова</a></div>`;
+        }
+    }
+
+    loadDashboard();
+</script>
+{% endblock %}
